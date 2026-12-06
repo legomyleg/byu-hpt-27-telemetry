@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ground station embedding test</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#e7eff6;background:#0c1420;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0}main{max-width:1440px;margin:auto;padding:24px}
+h1{font-size:28px;margin:8px 0}p{color:#b7c8d7}.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:16px;background:#182738;border-radius:8px}
+button,input{font:inherit;padding:8px;border:1px solid #526779;border-radius:5px;background:#243c50;color:white}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}input{width:100px}
+#status{margin-right:auto;color:#94e7c4}iframe{display:block;width:100%;height:850px;border:1px solid #465b6e;border-radius:8px;margin-top:18px;background:#101c29}
+iframe.compact{width:70%;height:600px}pre{white-space:pre-wrap;background:#142130;padding:16px;border-radius:8px;max-height:200px;overflow:auto;color:#b7c8d7}
+@media(max-width:700px){main{padding:12px}iframe.compact{width:90%}}
+</style></head><body><main>
+<p>MOCK GROUND STATION · OUTER HOST</p><h1>Embedded flight dashboard</h1>
+<p>These controls belong to the host. The four live cameras below run inside one iframe.</p>
+<section class="controls" aria-label="Host controls">
+<span id="status" role="status">Waiting for dashboard…</span>
+<button data-action="play" disabled>Host play</button><button data-action="pause" disabled>Host pause</button><button data-action="restart" disabled>Host restart</button>
+<label>Source <select id="source" disabled><option value="replay">Recorded replay</option><option value="live">Simulated live</option><option value="telemetry">Live telemetry</option></select></label>
+<button id="simulatedLink" disabled>Disconnect feed</button>
+<label>Distance <input id="distance" type="number" value="100" min="20" max="100000"> m</label>
+<button id="apply" disabled>Send distance</button><button id="invalid" disabled>Test rejection</button>
+<button id="resize">Resize embed</button><button id="reload">Reload embed</button>
+</section><p id="flight">No flight status yet.</p>
+<iframe id="dashboard" title="Embedded four camera flight dashboard"></iframe>
+<h2>Host message log</h2><pre id="log" aria-live="polite"></pre>
+<script type="module" src="./host.js?v=telemetry-1"></script>
+</main></body></html>

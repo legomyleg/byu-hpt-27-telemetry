@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live rocket camera panels</title>
+<link rel="stylesheet" href="../../Cesium-1/Build/Cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="./style.css">
+</head><body>
+<header><p class="eyebrow">BYU HIGH POWER ROCKETRY · INTEGRATION LAB</p>
+<h1>One flight. Four live views.</h1><p>Shared recording and playback clock. Independent cameras.</p></header>
+<main><section class="toolbar" aria-label="Playback controls">
+<span id="status" role="status">Loading four views…</span>
+<label>Source <select id="source" disabled><option value="replay">Recorded replay</option><option value="live">Simulated live</option><option value="telemetry">Live telemetry</option></select></label>
+<button id="simulatedLink" disabled>Disconnect feed</button>
+<button data-action="play" disabled>Play</button><button data-action="pause" disabled>Pause</button><button data-action="restart" disabled>Restart</button>
+<label>Distance <input id="distance" type="number" min="20" max="100000" value="80" step="20" disabled> m</label>
+<button id="applyDistance" disabled>Apply to all</button><button id="resize">Compact layout</button>
+</section><p id="telemetry">Waiting for recording and terrain…</p><p id="linkStatus"></p>
+<div id="panels" class="panels">
+<article class="panel"><div class="panel-heading"><h2>Follow rocket</h2><span class="live-label">LIVE</span></div><div id="follow" class="viewport" aria-label="Follow rocket view"></div></article>
+<article class="panel"><div class="panel-heading"><h2>Onboard nose camera</h2><span class="live-label">BODY MOUNTED</span></div><div id="onboard-nose" class="viewport" aria-label="Rocket mounted camera looking forward toward the nose"></div></article>
+<article class="panel"><div class="panel-heading"><h2>Ground tracker</h2><span class="live-label">LIVE</span></div><div id="ground" class="viewport" aria-label="Ground tracker view"></div></article>
+<article class="panel"><div class="panel-heading"><h2>Onboard tail camera</h2><span class="live-label">BODY MOUNTED</span></div><div id="onboard" class="viewport" aria-label="Rocket mounted camera looking toward the tail"></div></article>
+</div><aside><h2>Connection log</h2><p>All four views use the same simulation time. The onboard camera rides beside the upper body and looks down toward the tail.</p><pre id="log" aria-live="polite"></pre></aside></main>
+<script src="../../Cesium-1/Build/Cesium/Cesium.js"></script>
+<script type="module" src="./host.js?v=telemetry-2"></script>
+</body></html>
