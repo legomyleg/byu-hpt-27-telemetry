@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HPT Ground Station</title>
+  <!-- Everything is local: this must work at the launch site with no internet. -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>HPT Ground Station <small>(mock)</small></h1>
+    <span id="conn" class="badge off">Disconnected</span>
+    <span class="hint">Showing flight: <span id="flight">none yet</span></span>
+  </header>
+
+  <main>
+    <section>
+      <h2>Flight events</h2>
+      <p class="hint">Each event is sent 3 times by the rocket; the backend forwards only the first copy.</p>
+      <ol id="events"></ol>
+    </section>
+
+    <section>
+      <h2>Latest message by type</h2>
+      <p class="hint">One row per message type, updated as data arrives.</p>
+      <div id="latest"></div>
+    </section>
+
+    <section>
+      <h2>Raw message log <small>(newest first, last 50)</small></h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

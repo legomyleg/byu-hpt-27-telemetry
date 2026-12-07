@@ -1,0 +1,249 @@
+<?xml version="1.0"?>
+<!--
+  hpt.xml: our custom MAVLink "dialect".
+
+  A dialect is just a list of message definitions. The `mavgen` tool reads this
+  file and generates C code (pack / unpack / decode functions) for every
+  message, so neither the flight computer nor the ground station ever writes
+  packet-encoding code by hand.
+
+  Source of truth for the MEANING of every field: the team's data contract doc
+  ("Defining the Data Contract Between Air Unit and Ground Station").
+  This file only describes how those structs are laid out over the radio.
+
+  Rules from the data contract:
+    * Once a message is in use, its fields are FROZEN. To add something, append
+      it after an <extensions/> tag at the end of the message. Anything bigger
+      needs a new message ID.
+    * Nested structs are flattened with "_" (Vec3f -> _x/_y/_z, etc.), the same
+      names the Ground -> UI JSON uses, so the backend can map 1:1.
+    * valid_fields bit meanings are listed in each message's description.
+      If a bit is not set, that value must be ignored.
+
+  Note on field order: MAVLink v2 re-orders fields on the wire by size
+  (8-byte fields first, then 4, 2, 1) so they pack without padding. The
+  generated functions hide this; you always use fields by name.
+-->
+<mavlink>
+  <include>common.xml</include>
+  <dialect>0</dialect>
+
+  <enums>
+    <enum name="HPT_ACCEL_SRC">
+      <description>Which accelerometer the flight computer trusts more right now.</description>
+      <entry value="0" name="HPT_ACCEL_SRC_NONE"><description>No preference / none valid.</description></entry>
+      <entry value="1" name="HPT_ACCEL_SRC_STD"><description>Standard (low-g) accelerometer.</description></entry>
+      <entry value="2" name="HPT_ACCEL_SRC_HIGH_G"><description>High-g accelerometer.</description></entry>
+    </enum>
+    <enum name="HPT_AXIS_MASK" bitmask="true">
+      <description>Bit per axis, used by the *_saturation_axes fields.</description>
+      <entry value="1" name="HPT_AXIS_MASK_X"><description>X axis.</description></entry>
+      <entry value="2" name="HPT_AXIS_MASK_Y"><description>Y axis.</description></entry>
+      <entry value="4" name="HPT_AXIS_MASK_Z"><description>Z axis.</description></entry>
+    </enum>
+    <enum name="HPT_GNSS_FIX_TYPE">
+      <description>Quality of the GNSS (GPS) solution.</description>
+      <entry value="0" name="HPT_GNSS_FIX_TYPE_UNKNOWN"><description>Unknown.</description></entry>
+      <entry value="1" name="HPT_GNSS_FIX_TYPE_NO_FIX"><description>No fix.</description></entry>
+      <entry value="2" name="HPT_GNSS_FIX_TYPE_FIX_2D"><description>2D fix (no reliable height).</description></entry>
+      <entry value="3" name="HPT_GNSS_FIX_TYPE_FIX_3D"><description>3D fix.</description></entry>
+    </enum>
+    <enum name="HPT_ESTIMATOR_STATUS">
+      <description>Health of the onboard state estimator.</description>
+      <entry value="0" name="HPT_ESTIMATOR_STATUS_UNKNOWN"><description>Unknown.</description></entry>
+      <entry value="1" name="HPT_ESTIMATOR_STATUS_INITIALIZING"><description>Initializing.</description></entry>
+      <entry value="2" name="HPT_ESTIMATOR_STATUS_RUNNING"><description>Running normally.</description></entry>
+      <entry value="3" name="HPT_ESTIMATOR_STATUS_DEGRADED"><description>Running with reduced inputs/accuracy.</description></entry>
+      <entry value="4" name="HPT_ESTIMATOR_STATUS_FAILED"><description>Failed.</description></entry>
+    </enum>
+    <enum name="HPT_FLIGHT_PHASE">
+      <description>Flight stage as the flight computer sees it.</description>
+      <entry value="0" name="HPT_FLIGHT_PHASE_UNKNOWN"><description>Unknown.</description></entry>
+      <entry value="1" name="HPT_FLIGHT_PHASE_ON_PAD"><description>On the pad.</description></entry>
+      <entry value="2" name="HPT_FLIGHT_PHASE_BOOST"><description>Motor burning.</description></entry>
+      <entry value="3" name="HPT_FLIGHT_PHASE_COAST"><description>Coasting up after burnout.</description></entry>
+      <entry value="4" name="HPT_FLIGHT_PHASE_DESCENT"><description>Coming down after apogee.</description></entry>
+      <entry value="5" name="HPT_FLIGHT_PHASE_LANDED"><description>Landed.</description></entry>
+    </enum>
+    <enum name="HPT_LOGGING_STATUS">
+      <description>State of the onboard log.</description>
+      <entry value="0" name="HPT_LOGGING_STATUS_UNKNOWN"><description>Unknown.</description></entry>
+      <entry value="1" name="HPT_LOGGING_STATUS_STOPPED"><description>Not recording.</description></entry>
+      <entry value="2" name="HPT_LOGGING_STATUS_RECORDING"><description>Recording.</description></entry>
+      <entry value="3" name="HPT_LOGGING_STATUS_FAILED"><description>Logging failed.</description></entry>
+    </enum>
+    <enum name="HPT_FAULT_FLAG" bitmask="true">
+      <description>Fault bits. Several can be active at once.</description>
+      <entry value="1" name="HPT_FAULT_FLAG_IMU"><description>IMU fault.</description></entry>
+      <entry value="2" name="HPT_FAULT_FLAG_HIGH_G_ACCELEROMETER"><description>High-g accelerometer fault.</description></entry>
+      <entry value="4" name="HPT_FAULT_FLAG_BAROMETER"><description>Barometer fault.</description></entry>
+      <entry value="8" name="HPT_FAULT_FLAG_MAGNETOMETER"><description>Magnetometer fault.</description></entry>
+      <entry value="16" name="HPT_FAULT_FLAG_GNSS"><description>GNSS fault.</description></entry>
+      <entry value="32" name="HPT_FAULT_FLAG_STORAGE"><description>Storage (log) fault.</description></entry>
+      <entry value="64" name="HPT_FAULT_FLAG_ESTIMATOR"><description>Estimator fault.</description></entry>
+      <entry value="128" name="HPT_FAULT_FLAG_LOW_BATTERY"><description>Low battery.</description></entry>
+    </enum>
+    <enum name="HPT_FLIGHT_EVENT_TYPE">
+      <description>Discrete events. An event means the flight computer DETECTED it, not that it physically happened.</description>
+      <entry value="0" name="HPT_FLIGHT_EVENT_TYPE_UNKNOWN"><description>Unknown.</description></entry>
+      <entry value="1" name="HPT_FLIGHT_EVENT_TYPE_LAUNCH"><description>Launch detected.</description></entry>
+      <entry value="2" name="HPT_FLIGHT_EVENT_TYPE_BURNOUT"><description>Motor burnout detected.</description></entry>
+      <entry value="3" name="HPT_FLIGHT_EVENT_TYPE_APOGEE"><description>Apogee detected.</description></entry>
+      <entry value="4" name="HPT_FLIGHT_EVENT_TYPE_DROGUE_DEPLOYMENT"><description>Drogue deployment detected.</description></entry>
+      <entry value="5" name="HPT_FLIGHT_EVENT_TYPE_MAIN_DEPLOYMENT"><description>Main deployment detected.</description></entry>
+      <entry value="6" name="HPT_FLIGHT_EVENT_TYPE_LANDED"><description>Landing detected.</description></entry>
+      <entry value="7" name="HPT_FLIGHT_EVENT_TYPE_FAULT_RAISED"><description>One or more faults raised (see affected_faults).</description></entry>
+      <entry value="8" name="HPT_FLIGHT_EVENT_TYPE_FAULT_CLEARED"><description>One or more faults cleared (see affected_faults).</description></entry>
+    </enum>
+  </enums>
+
+  <messages>
+    <!-- ===================================================== 62000 -->
+    <message id="62000" name="HPT_ESTIMATED_STATE">
+      <description>Estimator solution (pose part of EstimatedState). 30 Hz. valid_fields bits: 0 Position, 1 Velocity, 2 Attitude, 3 AngularRate, 4 PositionUncertainty, 5 VelocityUncertainty, 6 AttitudeUncertainty.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Estimate time, monotonic microseconds since boot.</field>
+      <field type="uint8_t" name="valid_fields">EstimatedState::ValidField bits.</field>
+      <field type="uint8_t" name="status" enum="HPT_ESTIMATOR_STATUS">Estimator status.</field>
+      <field type="double" name="position_latitude_deg" units="deg">WGS84 latitude.</field>
+      <field type="double" name="position_longitude_deg" units="deg">WGS84 longitude.</field>
+      <field type="float" name="position_height_ellipsoid_m" units="m">Height above the WGS84 ellipsoid (not MSL, not AGL).</field>
+      <field type="float" name="velocity_enu_east_mps" units="m/s">Launch-site ENU velocity, east.</field>
+      <field type="float" name="velocity_enu_north_mps" units="m/s">Launch-site ENU velocity, north.</field>
+      <field type="float" name="velocity_enu_up_mps" units="m/s">Launch-site ENU velocity, up.</field>
+      <field type="float" name="attitude_body_to_enu_w">Body-to-ENU unit Hamilton quaternion, w. v_enu = R(q) * v_body.</field>
+      <field type="float" name="attitude_body_to_enu_x">Quaternion x.</field>
+      <field type="float" name="attitude_body_to_enu_y">Quaternion y.</field>
+      <field type="float" name="attitude_body_to_enu_z">Quaternion z.</field>
+      <field type="float" name="angular_velocity_body_radps_x" units="rad/s">Bias-corrected body rate, X.</field>
+      <field type="float" name="angular_velocity_body_radps_y" units="rad/s">Bias-corrected body rate, Y.</field>
+      <field type="float" name="angular_velocity_body_radps_z" units="rad/s">Bias-corrected body rate, Z (+Z out the nose).</field>
+    </message>
+
+    <!-- ===================================================== 62001 -->
+    <message id="62001" name="HPT_ESTIMATE_UNCERTAINTY">
+      <description>Estimator 1-sigma uncertainty (uncertainty part of EstimatedState). 5 Hz. Uses the same valid_fields bits as HPT_ESTIMATED_STATE; bits 4-6 apply here. Values are standard deviations, not variances.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Estimate time, monotonic microseconds since boot.</field>
+      <field type="uint8_t" name="valid_fields">EstimatedState::ValidField bits.</field>
+      <field type="float" name="position_std_enu_m_x" units="m">Position std dev, east.</field>
+      <field type="float" name="position_std_enu_m_y" units="m">Position std dev, north.</field>
+      <field type="float" name="position_std_enu_m_z" units="m">Position std dev, up.</field>
+      <field type="float" name="velocity_std_enu_mps_x" units="m/s">Velocity std dev, east.</field>
+      <field type="float" name="velocity_std_enu_mps_y" units="m/s">Velocity std dev, north.</field>
+      <field type="float" name="velocity_std_enu_mps_z" units="m/s">Velocity std dev, up.</field>
+      <field type="float" name="attitude_std_body_rad_x" units="rad">Small-angle attitude error, body X.</field>
+      <field type="float" name="attitude_std_body_rad_y" units="rad">Small-angle attitude error, body Y.</field>
+      <field type="float" name="attitude_std_body_rad_z" units="rad">Small-angle attitude error, body Z.</field>
+    </message>
+
+    <!-- ===================================================== 62002 -->
+    <message id="62002" name="HPT_RAW_INERTIAL">
+      <description>RawInertialSample: library readings in each sensor's OWN axes. 30 Hz. valid_fields bits: 0 StdAccel, 1 HighGAccel, 2 Gyro.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Acquisition time, monotonic microseconds since boot.</field>
+      <field type="uint8_t" name="sensor_id">Physical sensor that produced the sample.</field>
+      <field type="uint8_t" name="valid_fields">RawInertialSample::ValidField bits.</field>
+      <field type="float" name="std_accel_mps2_x" units="m/s/s">Standard accel, sensor X.</field>
+      <field type="float" name="std_accel_mps2_y" units="m/s/s">Standard accel, sensor Y.</field>
+      <field type="float" name="std_accel_mps2_z" units="m/s/s">Standard accel, sensor Z.</field>
+      <field type="float" name="high_g_accel_mps2_x" units="m/s/s">High-g accel, sensor X.</field>
+      <field type="float" name="high_g_accel_mps2_y" units="m/s/s">High-g accel, sensor Y.</field>
+      <field type="float" name="high_g_accel_mps2_z" units="m/s/s">High-g accel, sensor Z.</field>
+      <field type="float" name="gyro_radps_x" units="rad/s">Gyro, sensor X.</field>
+      <field type="float" name="gyro_radps_y" units="rad/s">Gyro, sensor Y.</field>
+      <field type="float" name="gyro_radps_z" units="rad/s">Gyro, sensor Z.</field>
+      <field type="uint8_t" name="std_accel_saturation_axes" enum="HPT_AXIS_MASK" display="bitmask">Saturated standard-accel axes.</field>
+      <field type="uint8_t" name="high_g_accel_saturation_axes" enum="HPT_AXIS_MASK" display="bitmask">Saturated high-g-accel axes.</field>
+      <field type="uint8_t" name="gyro_saturation_axes" enum="HPT_AXIS_MASK" display="bitmask">Saturated gyro axes.</field>
+      <field type="uint8_t" name="preferred_accelerometer" enum="HPT_ACCEL_SRC">Which accelerometer is more trusted.</field>
+    </message>
+
+    <!-- ===================================================== 62003 -->
+    <message id="62003" name="HPT_INERTIAL">
+      <description>InertialMeasurement: calibrated IMU in rocket-BODY axes (+Z out the nose). Specific force: gravity NOT removed. 30 Hz. valid_fields bits: 0 SpecificForce, 1 AngularRate.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Original collection-cycle time, microseconds since boot.</field>
+      <field type="uint8_t" name="sensor_id">Physical sensor that produced the sample.</field>
+      <field type="uint8_t" name="valid_fields">InertialMeasurement::ValidField bits.</field>
+      <field type="float" name="specific_force_body_mps2_x" units="m/s/s">Specific force, body X.</field>
+      <field type="float" name="specific_force_body_mps2_y" units="m/s/s">Specific force, body Y.</field>
+      <field type="float" name="specific_force_body_mps2_z" units="m/s/s">Specific force, body Z.</field>
+      <field type="float" name="angular_rate_radps_x" units="rad/s">Angular rate, body X.</field>
+      <field type="float" name="angular_rate_radps_y" units="rad/s">Angular rate, body Y.</field>
+      <field type="float" name="angular_rate_radps_z" units="rad/s">Angular rate, body Z.</field>
+      <field type="uint8_t" name="specific_force_saturation_axes" enum="HPT_AXIS_MASK" display="bitmask">Saturated axes.</field>
+      <field type="uint8_t" name="angular_rate_saturation_axes" enum="HPT_AXIS_MASK" display="bitmask">Saturated axes.</field>
+    </message>
+
+    <!-- ===================================================== 62004 -->
+    <message id="62004" name="HPT_BAROMETER">
+      <description>BarometerSample. 10 Hz. valid_fields bits: 0 Pressure, 1 Temperature.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Acquisition time, microseconds since boot.</field>
+      <field type="uint8_t" name="sensor_id">Physical sensor.</field>
+      <field type="uint8_t" name="valid_fields">BarometerSample::ValidField bits.</field>
+      <field type="float" name="pressure_pa" units="Pa">Static pressure.</field>
+      <field type="float" name="temperature_c" units="degC">Sensor temperature.</field>
+    </message>
+
+    <!-- ===================================================== 62005 -->
+    <message id="62005" name="HPT_MAGNETOMETER">
+      <description>MagnetometerSample. Logged onboard only; NOT sent over the radio. Defined here so the onboard log can use the same encoding. valid_fields bits: 0 MagneticField.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Acquisition time, microseconds since boot.</field>
+      <field type="uint8_t" name="sensor_id">Physical sensor.</field>
+      <field type="uint8_t" name="valid_fields">MagnetometerSample::ValidField bits.</field>
+      <field type="float" name="magnetic_field_body_ut_x">Magnetic field, body X, microtesla.</field>
+      <field type="float" name="magnetic_field_body_ut_y">Magnetic field, body Y, microtesla.</field>
+      <field type="float" name="magnetic_field_body_ut_z">Magnetic field, body Z, microtesla.</field>
+      <field type="uint8_t" name="saturation_axes" enum="HPT_AXIS_MASK" display="bitmask">Saturated axes.</field>
+    </message>
+
+    <!-- ===================================================== 62006 -->
+    <message id="62006" name="HPT_GNSS_FIX">
+      <description>GnssFix: raw GNSS solution, independent of the estimator. 5 Hz. valid_fields bits: 0 HorizontalPosition, 1 Height, 2 Velocity, 3 PositionUncertainty, 4 VelocityUncertainty, 5 SatelliteCount.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">GNSS solution epoch mapped to the boot clock.</field>
+      <field type="uint8_t" name="sensor_id">Physical sensor.</field>
+      <field type="uint8_t" name="valid_fields">GnssFix::ValidField bits.</field>
+      <field type="uint8_t" name="fix_type" enum="HPT_GNSS_FIX_TYPE">Fix quality.</field>
+      <field type="uint8_t" name="satellites_used">Satellites used in the solution.</field>
+      <field type="double" name="position_latitude_deg" units="deg">WGS84 latitude.</field>
+      <field type="double" name="position_longitude_deg" units="deg">WGS84 longitude.</field>
+      <field type="float" name="position_height_ellipsoid_m" units="m">WGS84 ellipsoid height.</field>
+      <field type="float" name="velocity_enu_east_mps" units="m/s">ENU velocity, east.</field>
+      <field type="float" name="velocity_enu_north_mps" units="m/s">ENU velocity, north.</field>
+      <field type="float" name="velocity_enu_up_mps" units="m/s">ENU velocity, up.</field>
+      <field type="float" name="position_std_enu_m_x" units="m">Position std dev, east.</field>
+      <field type="float" name="position_std_enu_m_y" units="m">Position std dev, north.</field>
+      <field type="float" name="position_std_enu_m_z" units="m">Position std dev, up (ignore without valid Height).</field>
+      <field type="float" name="velocity_std_enu_mps_x" units="m/s">Velocity std dev, east.</field>
+      <field type="float" name="velocity_std_enu_mps_y" units="m/s">Velocity std dev, north.</field>
+      <field type="float" name="velocity_std_enu_mps_z" units="m/s">Velocity std dev, up.</field>
+    </message>
+
+    <!-- ===================================================== 62007 -->
+    <message id="62007" name="HPT_SYSTEM_STATUS">
+      <description>SystemStatus snapshot. 2 Hz. valid_fields bits: 0 BatteryVoltage, 1 BoardTemperature, 2 Faults.</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Snapshot time, microseconds since boot.</field>
+      <field type="uint8_t" name="valid_fields">SystemStatus::ValidField bits.</field>
+      <field type="uint8_t" name="flight_phase" enum="HPT_FLIGHT_PHASE">Current flight phase.</field>
+      <field type="uint8_t" name="logging_status" enum="HPT_LOGGING_STATUS">Onboard logging status.</field>
+      <field type="float" name="battery_voltage_v" units="V">Battery voltage.</field>
+      <field type="float" name="board_temperature_c" units="degC">Board temperature.</field>
+      <field type="uint32_t" name="active_faults" enum="HPT_FAULT_FLAG" display="bitmask">Combined FaultFlag bits.</field>
+    </message>
+
+    <!-- ===================================================== 62008 -->
+    <message id="62008" name="HPT_FLIGHT_EVENT">
+      <description>FlightEvent. Sent on event, 3 times with the same event_id and time. Ground keeps the first copy per (boot_id, event_id).</description>
+      <field type="uint32_t" name="boot_id">Changes on every flight-computer boot.</field>
+      <field type="uint64_t" name="time_us" units="us">Occurrence time, microseconds since boot.</field>
+      <field type="uint32_t" name="event_id">Unique per boot and sender. Retransmissions keep the same id and time.</field>
+      <field type="uint8_t" name="event_type" enum="HPT_FLIGHT_EVENT_TYPE">Which event this is.</field>
+      <field type="uint32_t" name="affected_faults" enum="HPT_FAULT_FLAG" display="bitmask">Fault bits for FaultRaised/FaultCleared; 0 otherwise.</field>
+    </message>
+  </messages>
+</mavlink>

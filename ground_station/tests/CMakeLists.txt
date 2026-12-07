@@ -1,0 +1,7 @@
+add_executable(mavlink_roundtrip mavlink_roundtrip.cpp)
+target_link_libraries(mavlink_roundtrip PRIVATE hpt_shared hpt_warnings)
+add_test(NAME mavlink_roundtrip COMMAND mavlink_roundtrip)
+
+add_executable(json_encoder_test json_encoder_test.cpp)
+target_link_libraries(json_encoder_test PRIVATE hpt_ground_core hpt_warnings)
+add_test(NAME json_encoder_test COMMAND json_encoder_test)
